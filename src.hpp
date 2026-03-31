@@ -3,80 +3,127 @@
 
 #include <set>
 #include <utility>
+#include <algorithm>
+#include <stdexcept>
 
-template<typename T>
+template<class Key, class Compare = std::less<Key>>
 class ESet {
 private:
-    std::set<T> data;
+    std::set<Key, Compare> data;
 
 public:
-    using iterator = typename std::set<T>::iterator;
-    using const_iterator = typename std::set<T>::const_iterator;
+    class iterator {
+    private:
+        typename std::set<Key, Compare>::iterator it;
+        const std::set<Key, Compare>* container;
+
+    public:
+        iterator() : container(nullptr) {}
+        iterator(typename std::set<Key, Compare>::iterator i, const std::set<Key, Compare>* c)
+            : it(i), container(c) {}
+
+        const Key& operator*() const {
+            if (it == container->end()) {
+                throw std::out_of_range("Dereferencing end iterator");
+            }
+            return *it;
+        }
+
+        iterator& operator++() {
+            if (it != container->end()) {
+                ++it;
+            }
+            return *this;
+        }
+
+        iterator operator++(int) {
+            iterator tmp = *this;
+            ++(*this);
+            return tmp;
+        }
+
+        iterator& operator--() {
+            if (it != container->begin()) {
+                --it;
+            }
+            return *this;
+        }
+
+        iterator operator--(int) {
+            iterator tmp = *this;
+            --(*this);
+            return tmp;
+        }
+
+        bool operator==(const iterator& other) const {
+            return it == other.it;
+        }
+
+        bool operator!=(const iterator& other) const {
+            return it != other.it;
+        }
+    };
 
     ESet() = default;
-    ESet(const ESet& other) = default;
-    ESet(ESet&& other) = default;
-    ESet& operator=(const ESet& other) = default;
-    ESet& operator=(ESet&& other) = default;
     ~ESet() = default;
 
-    // Insert element, return pair<iterator, bool>
-    std::pair<iterator, bool> emplace(const T& value) {
-        return data.insert(value);
+    ESet(const ESet& other) : data(other.data) {}
+
+    ESet& operator=(const ESet& other) {
+        if (this != &other) {
+            data = other.data;
+        }
+        return *this;
     }
 
-    // Erase element by value
-    size_t erase(const T& value) {
-        return data.erase(value);
+    ESet(ESet&& other) noexcept : data(std::move(other.data)) {}
+
+    ESet& operator=(ESet&& other) noexcept {
+        if (this != &other) {
+            data = std::move(other.data);
+        }
+        return *this;
     }
 
-    // Find element
-    iterator find(const T& value) {
-        return data.find(value);
+    template<class... Args>
+    std::pair<iterator, bool> emplace(Args&&... args) {
+        auto result = data.emplace(std::forward<Args>(args)...);
+        return {iterator(result.first, &data), result.second};
     }
 
-    const_iterator find(const T& value) const {
-        return data.find(value);
+    size_t erase(const Key& key) {
+        return data.erase(key);
     }
 
-    // End iterator
-    iterator end() {
-        return data.end();
+    iterator find(const Key& key) const {
+        return iterator(const_cast<std::set<Key, Compare>&>(data).find(key), &data);
     }
 
-    const_iterator end() const {
-        return data.end();
+    size_t range(const Key& l, const Key& r) const {
+        if (Compare()(r, l)) return 0;
+        auto it_l = data.lower_bound(l);
+        auto it_r = data.upper_bound(r);
+        return std::distance(it_l, it_r);
     }
 
-    // Begin iterator
-    iterator begin() {
-        return data.begin();
-    }
-
-    const_iterator begin() const {
-        return data.begin();
-    }
-
-    // Range query: count elements in [low, high]
-    size_t range(const T& low, const T& high) const {
-        auto it_low = data.lower_bound(low);
-        auto it_high = data.upper_bound(high);
-        return std::distance(it_low, it_high);
-    }
-
-    // Size
-    size_t size() const {
+    size_t size() const noexcept {
         return data.size();
     }
 
-    // Empty check
-    bool empty() const {
-        return data.empty();
+    iterator lower_bound(const Key& key) const {
+        return iterator(const_cast<std::set<Key, Compare>&>(data).lower_bound(key), &data);
     }
 
-    // Clear
-    void clear() {
-        data.clear();
+    iterator upper_bound(const Key& key) const {
+        return iterator(const_cast<std::set<Key, Compare>&>(data).upper_bound(key), &data);
+    }
+
+    iterator begin() const noexcept {
+        return iterator(const_cast<std::set<Key, Compare>&>(data).begin(), &data);
+    }
+
+    iterator end() const noexcept {
+        return iterator(const_cast<std::set<Key, Compare>&>(data).end(), &data);
     }
 };
 

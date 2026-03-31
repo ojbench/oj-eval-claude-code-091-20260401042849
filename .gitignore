@@ -4,3 +4,6 @@ cmake_install.cmake
 Makefile
 code
 *.o
+test*.in
+*_debug*
+code_debug
