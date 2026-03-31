@@ -22,7 +22,7 @@ public:
 
     // Insert element, return pair<iterator, bool>
     std::pair<iterator, bool> emplace(const T& value) {
-        return data.emplace(value);
+        return data.insert(value);
     }
 
     // Erase element by value
